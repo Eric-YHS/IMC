@@ -1,0 +1,20 @@
+testgroups at 34539
+testgroups-tab" data-current-tab="testgroups-tab">
+            <div class="strip-item-plain problem-view-tab-nav-container"><nav class="tab-nav problem-view-tab-nav" data-mobile-select-classes="is-hidden@md tab-select-js" data-active-page="testgroups-tab"><a id="testgroups-tab-link" class="tab-nav-item tab-nav-js active" title="Test groups" data-tab-id-to-open="testgroups-tab">Test groups</a><a id="submitted-files-tab-link" class="tab-nav-item tab-nav-js " title="Submitted files" data-tab-id-to-open="submitted-files-tab">Submitted files</a><a id="submission-history-tab-link" class="tab-nav-item tab-nav-js " title="Submission history" data-tab-id-to-open="submission-history-tab">Submission history</a></nav></div>
+                            
+    <div id="testgroups-tab" class="l-strip_list-flex " data-tabs-container="#submission-tabs">
+        <div id="testdata_groups" class="strip">
+            <div class="page-content boxed clearfix">
+                <section class="box clearfix main-content">
+                    <div class="strip">
+                        <div class="strip-container">
+                            <h2 class="mb-5">Test Groups</h2>
+                            <ul class="testgroups-list"><li><div class="judgement-group"><span class="judgement-group-header">Sample</span><span><span class="inline-flex"><div class="status is-status-accepted"><i class="fas fa-check status-icon is-accepted"></i><span>Accepted</span></div></span></span></div><span class="judgement-group-testcases"><div class="status testcase testcase-row-narrow"><i class="fas fa-check status-icon is-accepted" title="Test case 1/7: Accepted"></i></div></span></li><li><div class="judgement-group"><span class="judgement-group-header">Secret</span><span><span class="inline-flex"><div class="status is-status-accepted"><i class="fas fa-check status-icon is-accepted"></i><span>Accepted</span></div></span><span class="judgement-group-score" style="background-color: light-dark(hsl(10.000, 100.000%, 55.000%), hsl(10.000, 100.000%, 38.000%));">(0/100)</span></span></div><span class="judgement-group-testcases"><div class="status testcase testcase-row-narrow"><i class="fas fa-check status-icon is-accepted" title="Test case 2/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 3/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 4/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 5/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 6/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 7/7: Accepted"></i></div></span></li></ul>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+                            <div id="submitted-files-tab" class="l-strip_list-flex is-hidden" data-tabs-container="#submission-tabs"><div class="strip strip-item-tight"><div class="

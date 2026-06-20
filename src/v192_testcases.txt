@@ -1,0 +1,12 @@
+Test cases at 32763
+Test cases</th> </tr></thead>
+                        <tbody>
+                            <tr data-submission-id="19822318"><td data-type="plagiarism" style=""></td><td data-type="contest_time" style="">43:29:36</td><td data-type="team" style=""><a href="/contests/imc2-2/teams/921834" title="SYSU-WongLab">SYSU-WongLab</a></td><td data-type="problem" style=""><a href="/contests/imc2-2">The Second IMC Challenge sponsored by Huawei</a> / <a href="/contests/imc2-2/problems/simplifygeometry">Perception-Aware Lossless Simplification of Million-Vertex 3D Meshes for Mobile Platforms</a></td><td data-type="status" style=""><div class="status is-status-partially-accepted"><i class="fas fa-check status-icon is-accepted"></i><span>Accepted (0)</span></div></td><td data-type="lang" style="">C++</td><td data-type="testcases" style=""><div class="horizontal_item">7/7</div></td></tr><tr class="testcases-row"><td></td><td colspan="6"><div class="status testcase testcase-row"><i class="fas fa-check status-icon is-accepted" title="Test case 1/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 2/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 3/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 4/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 5/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 6/7: Accepted"></i><i class="fas fa-check status-icon is-accepted" title="Test case 7/7: Accepted"></i></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="submission-tabs" class="l-strip_list-flex" data-default-tab="testgroups-tab" data-current-tab="testgroups-tab">
+            <div class="strip-item-plain problem-view-tab-nav-container"><nav class="tab-nav problem-view-tab-nav" data-mobile-select-classes="is-hidden@md tab-select-js" da

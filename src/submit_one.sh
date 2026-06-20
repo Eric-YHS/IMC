@@ -1,0 +1,180 @@
+#!/bin/bash
+# Single submission with robust error handling for Windows Git Bash
+KATTIS_USER="${KATTIS_USER:-}"
+KATTIS_PASS="${KATTIS_PASS:-}"
+KATTIS_BASE="https://imc2.kattis.com"
+
+if [[ -z "$KATTIS_USER" || -z "$KATTIS_PASS" ]]; then
+    echo "ERROR: set KATTIS_USER and KATTIS_PASS before submitting." >&2
+    exit 1
+fi
+
+if [[ "$1" == *.cpp ]]; then FILE="$1"
+else FILE="${1}.cpp"; fi
+
+if [[ ! -f "$FILE" ]]; then echo "ERROR: $FILE not found"; exit 1; fi
+
+echo "=== $(date): Submitting $FILE ==="
+COOKIE_JAR=$(mktemp)
+PAYLOAD_FILE=".submit_payload_$$.json"
+
+# Login
+LOGIN_CSRF=$(curl -s -c "$COOKIE_JAR" "$KATTIS_BASE/login" | sed -n 's/.*name="csrf_token" value="\([^"]*\)".*/\1/p')
+echo "Login CSRF: ${LOGIN_CSRF:0:20}..."
+curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" -X POST "$KATTIS_BASE/login" \
+    --data-urlencode "csrf_token=$LOGIN_CSRF" --data-urlencode "user=$KATTIS_USER" \
+    --data-urlencode "password=$KATTIS_PASS" -o /dev/null -w "Login: %{http_code}\n"
+
+# Build payload ONCE
+python3 -c "
+import json
+code = open('$FILE','r',encoding='utf-8',errors='replace').read()
+files = [{'filename':'$(basename "$FILE")','code':code,'id':1,'session':None}]
+if 'meshoptimizer.h' in code:
+    # The full meshoptimizer distribution is 209 KiB, above Kattis's 128 KiB
+    # source limit.  This keeps only the topology-preserving QEM path and its
+    # internal allocator, then removes comments before packing the submission.
+    def strip_comments(source):
+        out=[]; i=0; state='normal'
+        while i<len(source):
+            c=source[i]; n=source[i+1] if i+1<len(source) else ''
+            if state=='normal':
+                if c=='/' and n=='/':
+                    end=source.find('\n',i)
+                    if end<0: break
+                    out.append('\n'); i=end
+                elif c=='/' and n=='*':
+                    end=source.find('*/',i+2)
+                    if end<0: break
+                    out.extend('\n' for x in source[i:end+2] if x=='\n'); i=end+1
+                else:
+                    out.append(c)
+                    if ord(c)==34: state='string'
+                    elif ord(c)==39: state='char'
+            elif state=='string':
+                out.append(c)
+                if ord(c)==92 and i+1<len(source): i+=1; out.append(source[i])
+                elif ord(c)==34: state='normal'
+            else:
+                out.append(c)
+                if ord(c)==92 and i+1<len(source): i+=1; out.append(source[i])
+                elif ord(c)==39: state='normal'
+            i+=1
+        return '\n'.join(line for line in ''.join(out).splitlines() if line.strip())+'\n'
+    mini_header='''#pragma once
+#include <assert.h>
+#include <stddef.h>
+#include <new>
+#ifndef MESHOPTIMIZER_ALLOC_CALLCONV
+#define MESHOPTIMIZER_ALLOC_CALLCONV
+#endif
+enum { meshopt_SimplifyLockBorder=1<<0, meshopt_SimplifySparse=1<<1, meshopt_SimplifyErrorAbsolute=1<<2, meshopt_SimplifyPrune=1<<3, meshopt_SimplifyRegularize=1<<4, meshopt_SimplifyPermissive=1<<5, meshopt_SimplifyRegularizeLight=1<<6 };
+enum { meshopt_SimplifyVertex_Lock=1<<0, meshopt_SimplifyVertex_Protect=1<<1, meshopt_SimplifyVertex_Priority=1<<2 };
+size_t meshopt_simplify(unsigned int*, const unsigned int*, size_t, const float*, size_t, size_t, size_t, float, unsigned int, float*);
+size_t meshopt_simplifyWithAttributes(unsigned int*, const unsigned int*, size_t, const float*, size_t, size_t, const float*, size_t, const float*, size_t, const unsigned char*, size_t, float, unsigned int, float*);
+class meshopt_Allocator { public: struct Storage { void* (MESHOPTIMIZER_ALLOC_CALLCONV* allocate)(size_t); void (MESHOPTIMIZER_ALLOC_CALLCONV* deallocate)(void*); }; static Storage& storage() { static Storage s={::operator new,::operator delete}; return s; } meshopt_Allocator():count(0){} ~meshopt_Allocator(){for(size_t i=count;i>0;--i)storage().deallocate(blocks[i-1]);} template<class T> T* allocate(size_t size){assert(count<24);T* r=static_cast<T*>(storage().allocate(size>size_t(-1)/sizeof(T)?size_t(-1):size*sizeof(T)));blocks[count++]=r;return r;} void deallocate(void* p){assert(count>0&&blocks[count-1]==p);storage().deallocate(p);--count;} private:void* blocks[24];size_t count;};
+'''
+    simplifier=open('simplifier.cpp','r',encoding='utf-8',errors='replace').read()
+    prefix=simplifier[:simplifier.index('static void computeVertexIds')]
+    qem_start=simplifier.index('size_t meshopt_simplifyEdge')
+    qem_end=simplifier.index('size_t meshopt_simplifyWithUpdate')
+    qem='} // namespace meshopt\nenum { meshopt_SimplifyInternalSolve=1<<29, meshopt_SimplifyInternalDebug=1<<30 };\n'+simplifier[qem_start:qem_end]
+    files.append({'filename':'meshoptimizer.h','code':mini_header,'id':2,'session':None})
+    files.append({'filename':'simplifier.cpp','code':strip_comments(prefix+qem),'id':3,'session':None})
+payload = {'files':files,'language':'C++','mainclass':'','problem':'simplifygeometry'}
+with open('$PAYLOAD_FILE','w',encoding='utf-8') as f: json.dump(payload, f, ensure_ascii=False)
+print(f'Payload: {len(code)} bytes')
+"
+
+if [[ "${KATTIS_DRY_RUN:-}" == "1" ]]; then
+    python3 -c "import json; p=json.load(open('$PAYLOAD_FILE',encoding='utf-8')); print('Dry run: files=%d payload_bytes=%d' % (len(p['files']), sum(len(f['code'].encode('utf-8')) for f in p['files'])))"
+    rm -f "$PAYLOAD_FILE" "$COOKIE_JAR"
+    exit 0
+fi
+
+SUBMIT_ID=""
+for attempt in $(seq 1 10); do
+    SUBMIT_RESULT=$(curl -s -b "$COOKIE_JAR" -X POST "$KATTIS_BASE/contests/imc2-2/problems/simplifygeometry/submit" \
+        -H "Content-Type: application/json" -H "Accept: application/json" --data "@$PAYLOAD_FILE")
+
+    SUBMIT_ID=$(echo "$SUBMIT_RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('submission_id',''))" 2>/dev/null)
+
+    if [[ -n "$SUBMIT_ID" ]]; then
+        echo "Submission ID: $SUBMIT_ID"
+        break
+    fi
+
+    ERROR_MSG=$(echo "$SUBMIT_RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); msgs=d.get('error_messages',[]); print('; '.join(msgs))" 2>/dev/null)
+    echo "Attempt $attempt: $ERROR_MSG"
+
+    if [[ "$ERROR_MSG" == *"File-size limit"* ]]; then
+        echo "Submission payload cannot be accepted without reducing source size."
+        break
+    fi
+
+    # Extract wait time - use sed instead of grep -P (not available in Git Bash)
+    WAIT=$(echo "$ERROR_MSG" | sed -n 's/.*regenerate in \([0-9][0-9]*\) seconds.*/\1/p')
+    if [[ -n "$WAIT" ]]; then
+        echo "Waiting ${WAIT}s..."
+        sleep $((WAIT + 5))
+    else
+        echo "Waiting 60s..."
+        sleep 60
+    fi
+done
+
+rm -f "$PAYLOAD_FILE"
+
+if [[ -z "$SUBMIT_ID" ]]; then
+    echo "FAILED to submit $FILE"
+    rm -f "$COOKIE_JAR"
+    exit 1
+fi
+
+if [[ "${KATTIS_SKIP_POLL:-}" == "1" ]]; then
+    echo "Submitted without polling: $SUBMIT_ID"
+    rm -f "$COOKIE_JAR"
+    exit 0
+fi
+
+# Poll for result
+for i in $(seq 1 180); do
+    sleep 5
+    HTML=$(curl -s -b "$COOKIE_JAR" "$KATTIS_BASE/contests/imc2-2/submissions/$SUBMIT_ID")
+
+    REAL_SCORE=$(echo "$HTML" | python3 -c "
+import sys, re
+html = sys.stdin.read()
+sid = '$SUBMIT_ID'
+row = re.search(r'<tr data-submission-id=\"' + re.escape(sid) + r'\".*?</tr>', html, re.S)
+scope = row.group(0) if row else html
+scores = re.findall(r'Accepted \(([0-9.]+)(?:/100)?\)', scope)
+print(scores[0] if scores else 'N/A')
+" 2>/dev/null)
+
+    STATUS=$(python3 -c "
+import sys,re
+html = sys.stdin.read()
+sid = '$SUBMIT_ID'
+row = re.search(r'<tr data-submission-id=\"' + re.escape(sid) + r'\".*?</tr>', html, re.S)
+scope = row.group(0) if row else html
+if re.search(r'Accepted \([0-9.]+(?:/100)?\)', scope): print('Accepted')
+else:
+    for s in ['Wrong Answer', 'Runtime Error', 'Time Limit Exceeded', 'Compile Error']:
+        if s in scope: print(s); break
+    else: print('Running')
+" <<< "$HTML" 2>/dev/null)
+
+    echo "  [$i] $STATUS | Score: $REAL_SCORE"
+
+    case "$STATUS" in
+        Accepted*) echo ""; echo "=== RESULT: $FILE ==="; echo "Status: $STATUS"; echo "Score:  $REAL_SCORE"; echo "URL: $KATTIS_BASE/contests/imc2-2/submissions/$SUBMIT_ID"; break ;;
+        "Wrong Answer"*) echo ""; echo "=== RESULT: $FILE ==="; echo "Status: $STATUS"; echo "Score:  $REAL_SCORE"; echo "URL: $KATTIS_BASE/contests/imc2-2/submissions/$SUBMIT_ID"; break ;;
+        "Runtime Error"*) echo ""; echo "=== RESULT: $FILE ==="; echo "Status: $STATUS"; break ;;
+        "Time Limit Exceeded"*) echo ""; echo "=== RESULT: $FILE ==="; echo "Status: $STATUS"; break ;;
+        "Compile Error"*) echo ""; echo "=== RESULT: $FILE ==="; echo "Status: $STATUS"; break ;;
+    esac
+done
+
+rm -f "$COOKIE_JAR"
+echo "Done: $FILE"

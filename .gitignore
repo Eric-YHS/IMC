@@ -1,0 +1,33 @@
+# Build outputs
+*.exe
+*.o
+*.obj
+*.dll
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# Python/cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local submission/session state
+.home/
+.tmp/
+.submit_payload*.json
+cookies*.txt
+kattis_cookies.txt
+
+# Saved Kattis pages often contain account metadata, CSRF tokens, or nonces.
+*.html
+
+# Local scratch outputs
+*.ans
+!data/*.ans
+src/nul
+
+# Editor/OS noise
+.DS_Store
+Thumbs.db
