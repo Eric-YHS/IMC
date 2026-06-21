@@ -11,13 +11,19 @@ Read these files first:
 
 Current best confirmed solver:
 
-- Source: `src/qem_v254.cpp`
-- Submission: `19823138`
+- Source: `src/qem_v258.cpp` (also `src/qem_v254.cpp` — same score)
+- Submission: `19825167` / `19825192`
 - Score: `76.138368`
 - Verdict: `Accepted 7/7`
+- Key innovations: normal-aware meshopt + planar cleanup + three-tier targets
 
-`src/qem_v258.cpp` compiled locally, but the Kattis submission was interrupted.
-It is not a confirmed improvement.
+The v258 normal weight change (w=4 vs w=5) confirmed weight-independent.
+
+New versions v259–v268 created 2026-06-21:
+- EC path exploration: v259 (relax 45k-100k), v260 (aggressive >100k), v261 (combined)
+- Mid target scan: v262 (38.5%), v263 (39.0%), v264 (40.0%)
+- Large target tune: v265 (17.45%), v266 (17.46%), v267 (17.48%), v268 (17.50%)
+All compiled. Awaiting Kattis submission. See `0621results.md` for full details.
 
 Submission scripts require local environment variables:
 
