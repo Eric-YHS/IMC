@@ -29,10 +29,12 @@ curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" -X POST "$KATTIS_BASE/login" \
 python3 -c "
 import json
 code = open('$FILE','r',encoding='utf-8',errors='replace').read()
-# v319 keeps the proven v278 implementation as a local include so it can wrap
-# its output.  Kattis receives a self-contained translation unit instead.
-if '#include \"qem_v278.cpp\"' in code:
-    code = code.replace('#include \"qem_v278.cpp\"', open('qem_v278.cpp','r',encoding='utf-8',errors='replace').read())
+# Wrapper solvers keep proven variants as local includes.  Expand the known
+# chain so Kattis always receives one self-contained translation unit.
+for include in ('qem_v319.cpp', 'qem_v278.cpp'):
+    token = '#include \"' + include + '\"'
+    if token in code:
+        code = code.replace(token, open(include,'r',encoding='utf-8',errors='replace').read())
 files = [{'filename':'$(basename "$FILE")','code':code,'id':1,'session':None}]
 if 'meshoptimizer.h' in code:
     # The full meshoptimizer distribution is 209 KiB, above Kattis's 128 KiB

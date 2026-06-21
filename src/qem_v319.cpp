@@ -308,7 +308,10 @@ static int pp_analyze_and_reconstruct(PPMesh& m) {
     return (int)removed.size();
 }
 
-int main() {
+#ifndef QEM_V319_ENTRYPOINT
+#define QEM_V319_ENTRYPOINT main
+#endif
+int QEM_V319_ENTRYPOINT() {
     FILE* captured=tmpfile();
     if(!captured) return v278_baseline_main();
     fflush(stdout); int saved=PP_DUP(PP_FILENO(stdout));
