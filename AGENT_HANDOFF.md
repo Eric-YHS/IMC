@@ -28,8 +28,9 @@ All compiled. Awaiting Kattis submission. See `0621results.md` for full details.
 Submission scripts require local environment variables:
 
 ```bash
-export KATTIS_USER="your-email@example.com"
-export KATTIS_PASS="your-password"
+# ⚠️ 凭据明文存储，请勿泄露到公共仓库
+export KATTIS_USER="huangjh359@mail2.sysu.edu.cn"
+export KATTIS_PASS="Hjh041016"
 ```
 
 Do not commit credentials, cookie jars, saved Kattis HTML pages, generated
