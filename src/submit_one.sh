@@ -72,12 +72,13 @@ enum { meshopt_SimplifyLockBorder=1<<0, meshopt_SimplifySparse=1<<1, meshopt_Sim
 enum { meshopt_SimplifyVertex_Lock=1<<0, meshopt_SimplifyVertex_Protect=1<<1, meshopt_SimplifyVertex_Priority=1<<2 };
 size_t meshopt_simplify(unsigned int*, const unsigned int*, size_t, const float*, size_t, size_t, size_t, float, unsigned int, float*);
 size_t meshopt_simplifyWithAttributes(unsigned int*, const unsigned int*, size_t, const float*, size_t, size_t, const float*, size_t, const float*, size_t, const unsigned char*, size_t, float, unsigned int, float*);
+size_t meshopt_simplifyWithUpdate(unsigned int*, size_t, float*, size_t, size_t, float*, size_t, const float*, size_t, const unsigned char*, size_t, float, unsigned int, float*);
 class meshopt_Allocator { public: struct Storage { void* (MESHOPTIMIZER_ALLOC_CALLCONV* allocate)(size_t); void (MESHOPTIMIZER_ALLOC_CALLCONV* deallocate)(void*); }; static Storage& storage() { static Storage s={::operator new,::operator delete}; return s; } meshopt_Allocator():count(0){} ~meshopt_Allocator(){for(size_t i=count;i>0;--i)storage().deallocate(blocks[i-1]);} template<class T> T* allocate(size_t size){assert(count<24);T* r=static_cast<T*>(storage().allocate(size>size_t(-1)/sizeof(T)?size_t(-1):size*sizeof(T)));blocks[count++]=r;return r;} void deallocate(void* p){assert(count>0&&blocks[count-1]==p);storage().deallocate(p);--count;} private:void* blocks[24];size_t count;};
 '''
     simplifier=open('simplifier.cpp','r',encoding='utf-8',errors='replace').read()
     prefix=simplifier[:simplifier.index('static void computeVertexIds')]
     qem_start=simplifier.index('size_t meshopt_simplifyEdge')
-    qem_end=simplifier.index('size_t meshopt_simplifyWithUpdate')
+    qem_end=simplifier.index('size_t meshopt_simplifySloppy')
     qem='} // namespace meshopt\nenum { meshopt_SimplifyInternalSolve=1<<29, meshopt_SimplifyInternalDebug=1<<30 };\n'+simplifier[qem_start:qem_end]
     files.append({'filename':'meshoptimizer.h','code':mini_header,'id':2,'session':None})
     files.append({'filename':'simplifier.cpp','code':strip_comments(prefix+qem),'id':3,'session':None})
