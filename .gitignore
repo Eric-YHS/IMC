@@ -19,6 +19,8 @@ __pycache__/
 .submit_payload*.json
 cookies*.txt
 kattis_cookies.txt
+calibration.json
+results/
 
 # Saved Kattis pages often contain account metadata, CSRF tokens, or nonces.
 *.html
@@ -26,6 +28,14 @@ kattis_cookies.txt
 # Local scratch outputs
 *.ans
 !data/*.ans
+data/*.ans
+data/*.err
+data/*.eval
+data/*.out
+data/*.chk
+data/*.eval_strict
+test_cube_*.err
+test_cube_*.out
 src/nul
 
 # Editor/OS noise
