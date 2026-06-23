@@ -9,10 +9,16 @@ if [[ -z "$KATTIS_USER" || -z "$KATTIS_PASS" ]]; then
     exit 1
 fi
 
+PYTHON="${PYTHON:-$(which python 2>/dev/null || which python3)}"
+
 if [[ "$1" == *.cpp ]]; then FILE="$1"
 else FILE="${1}.cpp"; fi
+LOCAL_RESULT="${2:-}"
 
 if [[ ! -f "$FILE" ]]; then echo "ERROR: $FILE not found"; exit 1; fi
+
+# Extract version from filename, e.g. qem_v254.cpp -> 254
+VER=$(basename "$FILE" .cpp | sed 's/qem_v//')
 
 echo "=== $(date): Submitting $FILE ==="
 COOKIE_JAR=$(mktemp)
@@ -28,45 +34,47 @@ curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" -X POST "$KATTIS_BASE/login" \
 # Build payload ONCE
 python3 -c "
 import json
-code = open('$FILE','r',encoding='utf-8',errors='replace').read()
 # Wrapper solvers keep proven variants as local includes.  Expand the known
-# chain so Kattis always receives one self-contained translation unit.
+# chain so Kattis always receives one self-contained translation unit, then
+# strip comments to stay under the 128 KiB source limit.
+def strip_comments(source):
+    out=[]; i=0; state='normal'
+    while i<len(source):
+        c=source[i]; n=source[i+1] if i+1<len(source) else ''
+        if state=='normal':
+            if c=='/' and n=='/':
+                end=source.find('\n',i)
+                if end<0: break
+                out.append('\n'); i=end
+            elif c=='/' and n=='*':
+                end=source.find('*/',i+2)
+                if end<0: break
+                out.extend('\n' for x in source[i:end+2] if x=='\n'); i=end+1
+            else:
+                out.append(c)
+                if ord(c)==34: state='string'
+                elif ord(c)==39: state='char'
+        elif state=='string':
+            out.append(c)
+            if ord(c)==92 and i+1<len(source): i+=1; out.append(source[i])
+            elif ord(c)==34: state='normal'
+        else:
+            out.append(c)
+            if ord(c)==92 and i+1<len(source): i+=1; out.append(source[i])
+            elif ord(c)==39: state='normal'
+        i+=1
+    return '\n'.join(line.strip() for line in ''.join(out).splitlines() if line.strip())+'\n'
+code = open('$FILE','r',encoding='utf-8',errors='replace').read()
 for include in ('qem_v319.cpp', 'qem_v278.cpp'):
     token = '#include \"' + include + '\"'
     if token in code:
         code = code.replace(token, open(include,'r',encoding='utf-8',errors='replace').read())
+code = strip_comments(code)
 files = [{'filename':'$(basename "$FILE")','code':code,'id':1,'session':None}]
 if 'meshoptimizer.h' in code:
     # The full meshoptimizer distribution is 209 KiB, above Kattis's 128 KiB
     # source limit.  This keeps only the topology-preserving QEM path and its
     # internal allocator, then removes comments before packing the submission.
-    def strip_comments(source):
-        out=[]; i=0; state='normal'
-        while i<len(source):
-            c=source[i]; n=source[i+1] if i+1<len(source) else ''
-            if state=='normal':
-                if c=='/' and n=='/':
-                    end=source.find('\n',i)
-                    if end<0: break
-                    out.append('\n'); i=end
-                elif c=='/' and n=='*':
-                    end=source.find('*/',i+2)
-                    if end<0: break
-                    out.extend('\n' for x in source[i:end+2] if x=='\n'); i=end+1
-                else:
-                    out.append(c)
-                    if ord(c)==34: state='string'
-                    elif ord(c)==39: state='char'
-            elif state=='string':
-                out.append(c)
-                if ord(c)==92 and i+1<len(source): i+=1; out.append(source[i])
-                elif ord(c)==34: state='normal'
-            else:
-                out.append(c)
-                if ord(c)==92 and i+1<len(source): i+=1; out.append(source[i])
-                elif ord(c)==39: state='normal'
-            i+=1
-        return '\n'.join(line for line in ''.join(out).splitlines() if line.strip())+'\n'
     mini_header='''#pragma once
 #include <assert.h>
 #include <stddef.h>
@@ -184,4 +192,23 @@ else:
 done
 
 rm -f "$COOKIE_JAR"
+
+# Record result in calibration.json if we have a submission id
+if [[ -n "$SUBMIT_ID" && -n "$STATUS" && -n "$VER" ]]; then
+    SCORE_ARG=""
+    if [[ "$REAL_SCORE" != "N/A" && -n "$REAL_SCORE" ]]; then
+        SCORE_ARG="--score $REAL_SCORE"
+    fi
+    LOCAL_ARG=""
+    if [[ -n "$LOCAL_RESULT" && -f "$LOCAL_RESULT" ]]; then
+        LOCAL_ARG="--local-file $LOCAL_RESULT"
+    fi
+    "$PYTHON" scripts/update_calibration.py \
+        --id "$SUBMIT_ID" \
+        --ver "$VER" \
+        --status "$STATUS" \
+        $SCORE_ARG \
+        $LOCAL_ARG
+fi
+
 echo "Done: $FILE"

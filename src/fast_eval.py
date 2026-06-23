@@ -12,10 +12,17 @@ Usage:
 import sys
 import os
 import math
+import warnings
 import subprocess
 import tempfile
 import numpy as np
 from pathlib import Path
+
+warnings.warn(
+    "fast_eval.py is deprecated. Use src/evaluate.py (high-fidelity proxy evaluator) instead.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 # ============================================================================
 # Config

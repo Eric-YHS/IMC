@@ -15,9 +15,16 @@ Usage:
 
 import sys
 import math
+import warnings
 import numpy as np
 from dataclasses import dataclass
 from typing import List, Tuple, Optional
+
+warnings.warn(
+    "local_evaluator.py is deprecated. Use src/evaluate.py (high-fidelity proxy evaluator) instead.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 # ============================================================================
 # Config

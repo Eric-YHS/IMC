@@ -56,3 +56,21 @@
 | qem_v255 | 19823147 | 65.867977 | Accepted 6/7 | 10k-30k target 38.3125% crosses the same cliff; safe threshold is between 38.3125% and 38.375%. |
 | qem_v256 | 19823149 | 65.867977 | Accepted 6/7 | 10k-30k target 38.34375% still crosses the cliff; best discrete mid-small target remains 38.375%. |
 | qem_v257 | 19823151 | 62.378403 | Accepted 6/7 | Large target 17.4296875% crosses the large-mesh cliff when combined with v254; keep 17.4375%. |
+| qem_v370 | 19828763 | 76.319290 | Accepted 7/7 | Current baseline before perception-driven EC ordering. |
+| qem_v372 | 19829048 | 61.551076 | Accepted 7/7 | Static view-weighted edge-collapse ordering (ALPHA=1,BETA=2,GAMMA=1,WMIN=0.25,WMAX=4). Mean weight ~0.27 caused over-collapse on hidden cases; recalibrate. |
+| qem_v374 | 19829112 | 61.564823 | Accepted 7/7 | Tight mean-preserving weights [0.80,1.25] with std-normalized exponent. Same hidden-case regression as v372 (~15 pts below v370); static view-weighted EC ordering appears to hurt real data regardless of calibration. |
+| qem_v375 | 19829414 | 61.610328 | Accepted 7/7 | View-biased optimal blend position (alpha=0.20) without weighted ordering. Same regression as v372/v374; perturbing EC collapses is brittle. |
+| qem_v376 | 19829456 | 76.319290 | Accepted 7/7 | Adaptive EC target for large meshes based on mesh-level perceptual complexity. On hidden cases complexity apparently <=1.0 or mult effect cancels out; ties v370 baseline. |
+| qem_v377 | - | - | Local only | Normal-aware meshoptimizer for all size tiers (weight 4). Sample input regressed to 0% compression; medium icosphere matched vertex count but SSIM dropped (0.977041 vs 0.978255); not submitted. |
+| qem_v378 | 19829560 | 52.288463 | Accepted 7/7 | Normal-aware meshoptimizer limited to medium meshes (>=10000 vertices, weight 2) with full v320 post-processing. Severe hidden-case regression; normal attributes are harmful for current meshoptimizer targets. |
+| qem_v380 | 19829587 | 76.319290 | Accepted 7/7 | View-dependent Hausdorff gate for EC branch (sqrt scaling of max endpoint weight). Ties v370 baseline; view scaling is not the active limiter at current targets. |
+| qem_v381 | 19829598 | 76.319290 | Accepted 7/7 | Stronger view-dependent Hausdorff gate (linear scaling of max endpoint weight). Ties v370 baseline; EC branch is not Hausdorff-limited at current targets. |
+| qem_v382 | 19829621 | 76.319290 | Accepted 7/7 | Visibility-aware v319 (removed from tree). Tied baseline; visibility code later removed from v319.cpp to save payload space. |
+| qem_v383 | 19829650 | 67.867092 | Accepted 6/7 | 48% target for 45k-100k EC branch is too aggressive; 50% remains the safe boundary. |
+| qem_v384 | 19830160 | 76.319290 | Accepted 7/7 | Symmetric AABB Hausdorff estimator in EC branch. Ties v370 baseline; the tighter gate does not enable extra collapses on hidden cases. |
+| qem_v385 | 19830338 | 49.023614 | Accepted 7/7 | Meshoptimizer topology-preserving pre-pass (25% faces) before custom EC on >100k meshes. Large icosphere local score improved 92.94 -> 96.23, but hidden cases regress sharply; EC likely stops early on complex geometry after pre-pass. |
+| qem_v386 | 19830396 | 61.452068 | Accepted 7/7 | QEM-based edge-cost ordering in the EC branch. Local large sphere slightly worse; hidden cases regress ~15 pts, similar to view-weighted ordering. |
+| qem_v388 | 19832110 | 76.31929 | Accepted 7/7 | Local simplification-envelope gate: exact point-to-triangle distance to original 1-ring triangles. Local sphere identical to v370; Kattis ties baseline. |
+| qem_v389 | 19832142 | 67.865418 | Accepted 7/7 | View-dependent interior vertex protection: freeze edges with both endpoints above-average visual importance (weight>1). Too many vertices protected on hidden cases, score drops ~8.5 pts. |
+| qem_v390 | 19832161 | 67.693267 | Accepted 7/7 | Combined envelope + top-10% view protection + free-target allocation (loop target 75%). Local large sphere slightly worse; Kattis regresses another ~0.17 pts. Perceptual-density allocation does not help. |
+| qem_v391 | 19832173 | 76.31929 | Accepted 7/7 | Visibility-masked envelope: skip fully invisible original triangles in the envelope gate. Local large sphere ties v388; Kattis ties baseline. Safe but no gain. |

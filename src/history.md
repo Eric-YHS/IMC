@@ -1,26 +1,38 @@
 # IMC 2026 Problem B Progress History
 
-Last updated: 2026-06-20, Asia/Shanghai.
+Last updated: 2026-06-22, Asia/Shanghai.
 
 This repository is being used for IMC 2026 Problem B, `simplifygeometry`
 ("Perception-Aware Lossless Simplification of Million-Vertex 3D Meshes for
-Mobile Platforms"). The active optimization goal has been paused by request.
+Mobile Platforms").
 
 ## Current Status
 
-- Best confirmed source: `qem_v254.cpp`
-- Best confirmed submission: `19823138`
-- Best confirmed score: `76.138368`
+- Best confirmed source: `qem_v370.cpp`
+- Best confirmed submission: `19828763`
+- Best confirmed score: `76.319290`
 - Verdict: `Accepted 7/7`
-- Public standings when last checked: rank 21, displayed score `76.14`
-- Rank 1 when last checked: `turneja`, score `90.12`
 - Repository root for publication: `E:\IMC\imc2026`
 - GitHub remote target: `https://github.com/Eric-YHS/IMC.git`
 
-`qem_v258.cpp` exists and compiled locally. It changes a normal-attribute
-weight from 5 to 4, but the submit command was interrupted before a result was
-captured. No lingering `submit_one.sh`, `bash`, or `curl` process was found
-after the interruption. Do not treat `qem_v258.cpp` as a confirmed result.
+Recent perception-driven experiments (all starting from `qem_v370.cpp`):
+
+- Static view-weighted EC ordering (`qem_v372.cpp`, `qem_v374.cpp`) regressed to ~61.55 on Kattis.
+- View-biased optimal blend position (`qem_v375.cpp`) regressed to ~61.61.
+- Adaptive EC target based on mesh-level perceptual complexity (`qem_v376.cpp`) tied the baseline at 76.319290.
+- Normal-aware meshoptimizer for all/medium tiers (`qem_v377.cpp` locally, `qem_v378.cpp` 19829560) regressed to 52.29.
+- View-dependent Hausdorff gate (`qem_v380.cpp`, `qem_v381.cpp`) tied the baseline at 76.319290.
+- Visibility-aware v319 planar reconstruction (`qem_v382.cpp`) tied the baseline at 76.319290.
+- 48% EC target for 45k-100k (`qem_v383.cpp`) regressed to 67.867092.
+- Symmetric AABB Hausdorff estimator (`qem_v384.cpp`, 19830160) tied the baseline at 76.319290.
+- Meshoptimizer pre-pass before custom EC on `>100k` (`qem_v385.cpp`, 19830338) regressed to 49.023614 despite a large local sphere gain.
+- QEM-based EC edge-cost ordering (`qem_v386.cpp`, 19830396) regressed to 61.452068.
+- Local simplification-envelope gate (`qem_v388.cpp`, 19832110) tied the baseline at 76.31929.
+- View-dependent interior vertex protection (`qem_v389.cpp`, 19832142) regressed to 67.865418; protecting above-average-importance vertices freezes too many hidden-case vertices.
+- Combined envelope + top-10% view protection + free-target allocation (`qem_v390.cpp`, 19832161) regressed further to 67.693267; perceptual-density allocation does not help.
+- Visibility-masked envelope (`qem_v391.cpp`, 19832173) tied the baseline at 76.31929; skipping fully invisible original triangles is safe but yields no gain on hidden cases.
+
+See `ITERATION_LOG.md` and memory notes for details.
 
 ## Active Submission Pipeline
 
@@ -73,13 +85,14 @@ Local files:
 
 ## Current Best Algorithm
 
-`qem_v254.cpp` is the best confirmed code path.
+`qem_v370.cpp` is the best confirmed code path.
 
 High-level structure:
 
 - For `nv < 45000`: use meshoptimizer topology-preserving simplification.
 - For `nv >= 45000`: use the custom link-condition edge-collapse path.
-- For `nv > 100000`: run an additional planar cleanup pass after edge collapse.
+- For all EC meshes: run an additional planar cleanup pass after edge collapse.
+- v319 planar-patch reconstruction and v320 view-envelope straight-crease removal are applied after v278.
 
 Current best branch settings:
 
@@ -105,12 +118,12 @@ haus_ratio = 0.020f;
 target_nv = max(100, ceilf(0.50f * nv));
 
 // planar cleanup
-dot threshold = 0.997f;
+dot threshold = 0.998f (0.997f for nv > 100000);
 ```
 
 Important implementation detail: in the current best, `output_meshoptimizer`
 is only called when `nv < 45000`. Therefore code inside that helper guarded by
-`if (nv > 100000)` is not active in `qem_v254.cpp` unless the outer cutoff is
+`if (nv > 100000)` is not active in `qem_v370.cpp` unless the outer cutoff is
 changed.
 
 ## Confirmed Milestones
