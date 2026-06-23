@@ -97,6 +97,65 @@ $env:TMPDIR='E:\IMC\imc2026\src\.tmp'
 `submit_one.sh` automatically packages the compact meshoptimizer dependency
 when a solver includes `meshoptimizer.h`.
 
+## Local Proxy Evaluator
+
+A new high-fidelity local proxy evaluator is available in `src/proxy_evaluator/`
+and is intended to replace `src/local_evaluator.py` and `src/fast_eval.py`.
+It matches the official Kattis evaluator more closely than the old scripts:
+
+- **Watertight 2-manifold validation** — checks that every edge is shared by exactly 2 faces.
+- **Surface-to-surface Hausdorff** — samples triangle surfaces and computes point-to-triangle distances, instead of just vertex-to-vertex distance.
+- **Exact SSIM** — discrete 11×11 sliding window (Gaussian or uniform) with foreground masking per the official spec.
+- **Faithful rasterizer** — 6 views, perspective-correct depth, flat-shading normal maps at configurable resolution.
+
+Usage:
+
+```bash
+# Strict 1024×1024 evaluation
+python src/evaluate.py --strict data/1.in data/1.ans
+
+# Fast low-resolution screening
+python src/evaluate.py --fast --res 256 data/1.in data/1.ans
+
+# JSON output for automation
+python src/evaluate.py --strict --json data/1.in data/1.ans
+```
+
+### Calibration against Kattis
+
+Fetch the group-level result for a submission:
+
+```bash
+python -m proxy_evaluator.calibrate info --submission-id 19823138
+```
+
+Compare local files against a submission:
+
+```bash
+python -m proxy_evaluator.calibrate compare \
+  --submission-id 19823138 \
+  --cases cases.json
+```
+
+`cases.json` maps case numbers to `{original, simplified}` paths, for example:
+
+```json
+{
+  "1": {"original": "data/1.in", "simplified": "data/1.ans"}
+}
+```
+
+**Important limitation:** Kattis only exposes group-level scores for this
+contest, not per-testcase numeric scores. The Sample group (case 1) reports
+pass/fail only; the Secret group (cases 2-7) reports a single combined score.
+Consequently, the local proxy can be fully calibrated against the Secret group
+average only when outputs for cases 2-7 are available. For now, the Sample case
+and hard invariants (passthrough → SSIM 1.0) confirm the proxy is behaving
+correctly.
+
+`src/local_evaluator.py` and `src/fast_eval.py` are kept for reference but now
+emit deprecation warnings.
+
 ## Notes For Further Research
 
 Parameter tuning around the small and mid-size meshoptimizer branches is mostly
