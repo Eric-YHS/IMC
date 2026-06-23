@@ -1,0 +1,37 @@
+# Build artifacts
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+
+# Temporary test outputs and local inputs
+*.out
+*.err
+*.log
+*.in
+!cube.in
+!plane.in
+!synth_*.in
+
+# Submission payload scratch
+.submit_payload_*.json
+.payload_*
+.transformed.cpp
+.minified_check.cpp
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Local test directories
+.minify_test/
+test_data/
+
+# Claude session memory (kept outside repo)
+.claude/
+
+# Credential files
+*.env
+kattis-credentials*
