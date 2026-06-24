@@ -1,4 +1,4 @@
-// IMC 2026 qem_v400 - Feature-Patch Remesher with RDP boundary simplification.
+//IMC 2026 qem_v400
 #define _CRT_SECURE_NO_WARNINGS
 #define _GNU_SOURCE
 #ifndef _WIN32
@@ -11,6 +11,7 @@
 #include <chrono>
 #include <unordered_set>
 #include <functional>
+#include <numeric>
 
 using M=unordered_map<uint64_t,PPEdge,KH>;
 using VI=vector<int>;
@@ -270,13 +271,16 @@ static bool loop_self_intersect(const vector<PP2>&q){
 
 static bool mesh_valid(const PPMesh&m){
   if(m.p.size()<3||m.f.size()<1)return false;
+  int nv=(int)m.p.size();
   unordered_map<uint64_t,int,KH> ec;ec.reserve(m.f.size()*3);
   for(const PPFace&t:m.f){
+    if(t.a<0||t.b<0||t.c<0||t.a>=nv||t.b>=nv||t.c>=nv)return false;
     if(t.a==t.b||t.b==t.c||t.c==t.a)return false;
     V3 n=cross(m.p[t.b]-m.p[t.a],m.p[t.c]-m.p[t.a]);if(len2(n)<1e-24f)return false;
     uint64_t k1=pp_edge_key(t.a,t.b),k2=pp_edge_key(t.b,t.c),k3=pp_edge_key(t.c,t.a);
-    if(++ec[k1]>2)return false;if(++ec[k2]>2)return false;if(++ec[k3]>2)return false;
+    ++ec[k1];++ec[k2];++ec[k3];
   }
+  for(const auto&kv:ec)if(kv.second!=2)return false;
   return true;
 }
 
@@ -516,113 +520,6 @@ static bool prep3(const PPMesh&in,PPMesh&out,float eps_ratio,int min_faces){
   return mesh_valid(out);
 }
 
-static bool prep4(const PPMesh&in,PPMesh&out,float eps_ratio,int min_faces){
-  (void)min_faces;
-  prep_set_deadline(2500);
-  Adj A;badj(in,A);
-  if(A.diag<1e-12f||!prep_ok())return false;
-  float plane_tol=max(1e-8f,1e-4f*A.diag),eps=max(1e-8f,eps_ratio*A.diag);
-  VI pid;vector<Pat>patches;
-  grow(in,A,0.995f,plane_tol*2.0f,pid,patches,64);
-  if(patches.empty())return false;
-  out=in;
-  VC alive(in.f.size(),1);VP add;
-  int accept=0;
-  for(const Pat&p:patches){
-    if(!prep_ok())break;
-    if((int)p.faces.size()<64)continue;
-    // skip if patch is already planar enough for prep2
-    V3 pn=pp_normalize(p.n);
-    if(len2(pn)<1e-12f)continue;
-    // collect unique patch vertices
-    VC in_patch(in.p.size(),0);
-    for(int f:p.faces){
-      const PPFace&t=in.f[f];
-      in_patch[t.a]=in_patch[t.b]=in_patch[t.c]=1;
-    }
-    VI pverts;for(size_t i=0;i<in.p.size();i++)if(in_patch[i])pverts.push_back((int)i);
-    if(pverts.size()<9)continue;
-    // PCA plane
-    V3 avg={0,0,0};for(int v:pverts)avg=avg+in.p[v];avg=avg*(1.0f/(float)pverts.size());
-    float cxx=0,cxy=0,cxz=0,cyy=0,cyz=0,czz=0;
-    for(int v:pverts){V3 d=in.p[v]-avg;cxx+=d.x*d.x;cxy+=d.x*d.y;cxz+=d.x*d.z;cyy+=d.y*d.y;cyz+=d.y*d.z;czz+=d.z*d.z;}
-    V3 u={1,0,0},w={0,0,0};
-    for(int it=0;it<4;it++){V3 nd={cxx*u.x+cxy*u.y+cxz*u.z,cxy*u.x+cyy*u.y+cyz*u.z,cxz*u.x+cyz*u.y+czz*u.z};float l=len(nd);if(l<1e-12f)break;u=nd*(1.0f/l);}
-    if(len2(u)<1e-12f)u=V3{1,0,0};
-    V3 axis=fabsf(pn.x)<0.8f?V3{1,0,0}:V3{0,1,0};
-    w=pp_normalize(cross(axis,pn));u=cross(pn,w);
-    if(len2(u)<1e-12f){u=pp_normalize(cross(V3{0,0,1},pn));if(len2(u)<1e-12f)u=V3{1,0,0};}
-    w=cross(pn,u);
-    // project patch vertices to 2D
-    float mn_x=1e30f,mx_x=-1e30f,mn_y=1e30f,mx_y=-1e30f;
-    vector<pair<float,float>> xy(pverts.size());
-    for(size_t i=0;i<pverts.size();i++){
-      V3 d=in.p[pverts[i]]-avg;
-      xy[i]={dot(d,u),dot(d,w)};
-      mn_x=min(mn_x,xy[i].first);mx_x=max(mx_x,xy[i].first);
-      mn_y=min(mn_y,xy[i].second);mx_y=max(mx_y,xy[i].second);
-    }
-    float sx=mx_x-mn_x,sy=mx_y-mn_y;
-    if(sx<1e-12f||sy<1e-12f)continue;
-    // grid resolution: aim for cell size ~ max(eps, min(sx,sy)/8)
-    float cell=max(eps,min(sx,sy)/8.0f);
-    int gx=max(3,min(32,(int)(sx/cell+0.5f)+1));
-    int gy=max(3,min(32,(int)(sy/cell+0.5f)+1));
-    if(gx*gy>512)continue;
-    auto grid2d=[&](int i,int j)->pair<float,float>{
-      float tx=(gx>1)?(float)i/(float)(gx-1):0.5f;
-      float ty=(gy>1)?(float)j/(float)(gy-1):0.5f;
-      return {mn_x+tx*sx,mn_y+ty*sy};
-    };
-    // for each grid point find containing original triangle and interpolate
-    vector<int> gidx(gx*gy,-1);
-    for(int j=0;j<gy;j++)for(int i=0;i<gx;i++){
-      if(!prep_ok())break;
-      auto pr=grid2d(i,j);float px=pr.first,py=pr.second;
-      for(int fid:p.faces){
-        const PPFace&t=in.f[fid];
-        V3 pa=in.p[t.a]-avg,pb=in.p[t.b]-avg,pc=in.p[t.c]-avg;
-        float ax=dot(pa,u),ay=dot(pa,w),bx=dot(pb,u),by=dot(pb,w),cx=dot(pc,u),cy=dot(pc,w);
-        float denom=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
-        if(fabsf(denom)<1e-12f)continue;
-        float wa=((by-cy)*(px-cx)+(cx-bx)*(py-cy))/denom;
-        float wb=((cy-ay)*(px-cx)+(ax-cx)*(py-cy))/denom;
-        float wc=1.0f-wa-wb;
-        if(wa>=-1e-4f&&wb>=-1e-4f&&wc>=-1e-4f){
-          V3 np=pa*wa+pb*wb+pc*wc+avg;
-          gidx[j*gx+i]=(int)out.p.size();
-          out.p.push_back(np);
-          break;
-        }
-      }
-    }
-    // triangulate grid
-    VP tri;
-    for(int j=0;j<gy-1;j++)for(int i=0;i<gx-1;i++){
-      int a=gidx[j*gx+i],b=gidx[j*gx+i+1],c=gidx[(j+1)*gx+i],d=gidx[(j+1)*gx+i+1];
-      if(a<0||b<0||c<0||d<0)continue;
-      PPFace t1={a,b,c},t2={b,d,c};
-      V3 n1=cross(out.p[t1.b]-out.p[t1.a],out.p[t1.c]-out.p[t1.a]);
-      V3 n2=cross(out.p[t2.b]-out.p[t2.a],out.p[t2.c]-out.p[t2.a]);
-      if(len2(n1)<1e-24f||len2(n2)<1e-24f)continue;
-      if(dot(n1,pn)<0)swap(t1.b,t1.c);
-      if(dot(n2,pn)<0)swap(t2.b,t2.c);
-      tri.push_back(t1);tri.push_back(t2);
-    }
-    if(tri.empty())continue;
-    for(int f:p.faces)alive[f]=0;
-    add.insert(add.end(),tri.begin(),tri.end());
-    accept++;
-  }
-  if(add.empty()||!accept)return false;
-  VP nf;
-  for(size_t i=0;i<in.f.size();i++)if(alive[i])nf.push_back(in.f[i]);
-  nf.insert(nf.end(),add.begin(),add.end());
-  out.f.swap(nf);
-  pp_compact(out);
-  return mesh_valid(out);
-}
-
 static bool prep5(const PPMesh&in,PPMesh&out,float cr){
   prep_set_deadline(2500);
   int nv=(int)in.p.size(),nf=(int)in.f.size();
@@ -657,32 +554,135 @@ static bool prep5(const PPMesh&in,PPMesh&out,float cr){
   return mesh_valid(out);
 }
 
+static bool mesh_to_buffer(const PPMesh&m,VC&out){
+  out.clear();
+  char line[96];int n;
+  n=snprintf(line,sizeof(line),"%d %d\n",(int)m.p.size(),(int)m.f.size());
+  out.insert(out.end(),line,line+n);
+  for(const V3&v:m.p){
+    n=snprintf(line,sizeof(line),"v %.10g %.10g %.10g\n",v.x,v.y,v.z);
+    out.insert(out.end(),line,line+n);
+  }
+  for(const PPFace&t:m.f){
+    n=snprintf(line,sizeof(line),"f %d %d %d\n",t.a+1,t.b+1,t.c+1);
+    out.insert(out.end(),line,line+n);
+  }
+  return !out.empty();
+}
+
+// Planar patch full replacement on the ORIGINAL mesh, before the baseline.
+// Processes one patch at a time and fully rebuilds adjacency after each edit.
+static bool prep_original(const PPMesh&in,PPMesh&out,float eps_ratio,int min_faces){
+  prep_set_deadline(2500);
+  out=in;
+  if(in.f.size()<4||in.p.size()<4)return false;
+  Adj A;badj(out,A);
+  if(A.diag<1e-12f||!prep_ok())return false;
+  float plane_tol=max(1e-8f,5e-5f*A.diag);
+  float eps=max(1e-8f,eps_ratio*A.diag);
+  bool any=false;
+  const int max_iters=64;
+  int total_found=0,total_accept=0;
+  for(int iters=0;iters<max_iters&&prep_ok();++iters){
+    VI pid;vector<Pat> patches;
+    grow(out,A,0.9992f,plane_tol,pid,patches,min_faces);
+    if(patches.empty())break;
+    total_found+=(int)patches.size();
+    vector<size_t> order(patches.size());iota(order.begin(),order.end(),0);
+    sort(order.begin(),order.end(),[&](size_t i,size_t j){return patches[i].faces.size()>patches[j].faces.size();});
+    bool progressed=false;
+    for(size_t idx:order){
+      if(!prep_ok())break;
+      const Pat&p=patches[idx];
+      VVI loops;
+      if(!bloops(out,A,p,pid,loops))continue;
+      if(loops.size()!=1)continue;
+      const VI&L=loops[0];
+      if((int)L.size()<3)continue;
+      V3 sz=p.mx-p.mn;float maxsz=max(sz.x,max(sz.y,sz.z));
+      if(maxsz<1e-8f)continue;
+      const VI&S=L;
+      V3 axis=fabsf(p.n.x)<0.8f?V3{1,0,0}:V3{0,1,0};
+      V3 u=pp_normalize(cross(axis,p.n)),w=cross(p.n,u);
+      vector<PP2> q(S.size());
+      for(size_t i=0;i<S.size();++i){
+        V3 d=out.p[S[i]]-p.origin;q[i]={dot(d,u),dot(d,w)};
+      }
+      if(loop_self_intersect(q))continue;
+      VP tri;
+      if(!ear(out,S,p.n,p.origin,plane_tol,tri))continue;
+      VC alive(out.f.size(),1);
+      for(int f:p.faces)alive[f]=0;
+      VP nf;nf.reserve(out.f.size()-p.faces.size()+tri.size());
+      for(size_t i=0;i<out.f.size();++i)if(alive[i])nf.push_back(out.f[i]);
+      nf.insert(nf.end(),tri.begin(),tri.end());
+      PPMesh trial=out;trial.f.swap(nf);
+      pp_compact(trial);
+      if(!mesh_valid(trial))continue;
+      if(trial.p.size()>=out.p.size())continue;
+      out.p.swap(trial.p);out.f.swap(trial.f);
+      any=true;progressed=true;total_accept++;
+      badj(out,A);
+      if(A.diag<1e-12f)return any;
+      break;
+    }
+    if(!progressed)break;
+  }
+  fprintf(stderr,"prep_original summary: found=%d accept=%d final_v=%zu final_f=%zu\n",total_found,total_accept,out.p.size(),out.f.size());
+  return any;
+}
+
 #ifndef TEST_PREP3
 int main(){
   VC input;slurp(input);
   PPMesh orig;if(!parse(input,orig)){fwrite(input.data(),1,input.size(),stdout);return 0;}
-  PPMesh base;if(!baseline(input,base)){pp_write(orig);return 0;}
-  if(base.p.size()<4||base.f.size()<4){pp_write(base);return 0;}
-  V320Proxy bp=v320_proxy(orig,base);
-  const PPMesh* best=&base;size_t best_v=base.p.size();
+
+  // Safe fallback: baseline on the original mesh.
+  PPMesh base_orig;
+  if(!baseline(input,base_orig)){pp_write(orig);return 0;}
+  if(base_orig.p.size()<4||base_orig.f.size()<4){pp_write(base_orig);return 0;}
+  if(!mesh_valid(base_orig)){fprintf(stderr,"base_orig invalid, falling back to original\n");pp_write(orig);return 0;}
+  V320Proxy bp=v320_proxy(orig,base_orig);
+  const PPMesh* best=&base_orig;size_t best_v=base_orig.p.size();
+
   auto consider=[&](PPMesh& cand){
     if(cand.p.size()<4||cand.f.size()<1)return;
     if(!mesh_valid(cand))return;
     V320Proxy p=v320_proxy(orig,cand);
     if(p.sil>=bp.sil-.002f&&p.ncos>=bp.ncos-.002f&&p.score>=bp.score-.005f&&cand.p.size()<best_v){
-      best=&cand;best_v=cand.p.size();
+      best=&cand;best_v=cand.p.size();bp=p;
     }
   };
-  // Only attempt planar replacement on moderate-size outputs; it can be expensive on huge meshes.
-  PPMesh c1,c2,c3,c4,c5,c6,c7;
-  if(base.p.size()<=25000){
-    if(prep2(base,c1,1e-4f,64)){pp_compact(c1);consider(c1);}
-    if(prep2(base,c2,5e-5f,64)){pp_compact(c2);consider(c2);}
-    if(prep2(base,c3,2e-4f,64)){pp_compact(c3);consider(c3);}
-    if(prep2(base,c4,1e-4f,4)){pp_compact(c4);consider(c4);}
-    if(prep3(base,c5,5e-5f,64)){pp_compact(c5);consider(c5);}
-    if(prep4(base,c6,2e-4f,64)){pp_compact(c6);consider(c6);}
-    if(prep5(base,c7,0.015f)){pp_compact(c7);consider(c7);}
+
+  // Try planar patch replacement on the original mesh, then run baseline again.
+  // Only attempt this on moderate-size inputs to stay within the time limit.
+  bool have_patched=false;
+  PPMesh patched,base_patched;
+  if(orig.p.size()<=50000){
+    if(prep_original(orig,patched,1e-4f,64) && mesh_valid(patched) && patched.p.size()<orig.p.size()){
+      consider(patched);
+      VC patched_input;
+      if(mesh_to_buffer(patched,patched_input) && baseline(patched_input,base_patched) &&
+         base_patched.p.size()>=4 && base_patched.f.size()>=4){
+        consider(base_patched);
+      }
+      have_patched=true;
+    }
+  }
+  if(!have_patched){
+    fprintf(stderr,"prep_original: not used or not better; orig_v=%zu base_orig_v=%zu score=%.5f\n",
+            orig.p.size(),base_orig.p.size(),bp.score);
+  }else{
+    fprintf(stderr,"prep_original: used; orig_v=%zu patched_v=%zu best_v=%zu score=%.5f\n",
+            orig.p.size(),patched.p.size(),best_v,bp.score);
+  }
+
+  // Portfolio post-passes on the selected base.
+  PPMesh c1,c2,c3;
+  if(best_v<=25000){
+    if(prep2(*best,c1,1e-4f,64)){pp_compact(c1);consider(c1);}
+    if(prep2(*best,c2,5e-5f,64)){pp_compact(c2);consider(c2);}
+    if(prep3(*best,c3,5e-5f,64)){pp_compact(c3);consider(c3);}
   }
   pp_write(*best);return 0;
 }

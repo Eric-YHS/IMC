@@ -1,0 +1,25 @@
+=== Tue Jun 23 14:10:04     2026: Submitting qem_v400.cpp ===
+Login CSRF: 73156420767865606379...
+Login: 302
+Payload: 65737 bytes
+Submission ID: 19832424
+  [1] Running | Score: N/A
+  [2] Running | Score: N/A
+  [3] Running | Score: N/A
+  [4] Running | Score: N/A
+  [5] Running | Score: N/A
+  [6] Running | Score: N/A
+  [7] Running | Score: N/A
+  [8] Running | Score: N/A
+  [9] Running | Score: N/A
+  [10] Running | Score: N/A
+  [11] Accepted | Score: 49.023614
+
+=== RESULT: qem_v400.cpp ===
+Status: Accepted
+Score:  49.023614
+URL: https://imc2.kattis.com/contests/imc2-2/submissions/19832424
+Calibration: recorded 19832424 (v400) -> Accepted score=49.023614
+  Total records: 20
+  File: E:\IMC\imc2026\src\calibration.json
+Done: qem_v400.cpp

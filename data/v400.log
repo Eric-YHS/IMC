@@ -1,0 +1,5 @@
+hybrid qem: 9v/14f -> 8v/12f error=0.000147
+v319 analyzer: planar_face_ratio=0.0000 largest_planar_patch_ratio=0.0000 largest_area_ratio=0.0000 planar_interior_vertex_ratio=0.0000 crease_edge_ratio=0.6667 straight_crease_vertex_ratio=0.0000 silhouette_risk_ratio=0.0000 thin_shell_proxy=0.0000 facetedness_score=0.6667
+v319 chooser: selected_v278_safe (largest=0.0000 interior=0.0000 silhouette=0.0000 thin=0.0000)
+v320 analyzer: crease_edge_ratio=0.6667 crease_degree2=0 straight_crease_vertex_ratio=0.0000 thin_shell_proxy=0.0000 candidates=0 high_silhouette_reject=0
+v320 portfolio: selected_v278_safe

@@ -1,0 +1,10 @@
+hybrid qem: 38402v/76800f -> 6698v/13392f error=0.000178
+v319 analyzer: planar_face_ratio=1.0000 largest_planar_patch_ratio=0.4430 largest_area_ratio=0.1667 planar_interior_vertex_ratio=0.8953 crease_edge_ratio=0.0351 straight_crease_vertex_ratio=0.1035 silhouette_risk_ratio=0.0000 thin_shell_proxy=0.0000 facetedness_score=0.0351
+v319 chooser: selected_patch_mode (largest=0.4430 interior=0.8953 silhouette=0.0000 thin=0.0000)
+v319 patch: patches=6 candidates=5475 accepted=1470 removed=1470 rejects{boundary=0,ring=522,silhouette=0,topology=16,plane_slab=0,conflict=3989} output=5228v/10452f
+v320 analyzer: crease_edge_ratio=0.0450 crease_degree2=693 straight_crease_vertex_ratio=0.1241 thin_shell_proxy=0.0000 candidates=649 high_silhouette_reject=0
+v320 portfolio: selected_mixed_mode
+v320 view_envelope: proxy=1.00000 sil=1.00000 normal_edge=1.00000 depth_edge=1.00000 normal_cos=1.00000 depth_l1=0.0000000 worst=0.00000 budget=0.08241 accepted=41 rejects{budget=0,conflict=608}
+v320 analyzer: crease_edge_ratio=0.3364 crease_degree2=652 straight_crease_vertex_ratio=0.9212 thin_shell_proxy=0.0000 candidates=608 high_silhouette_reject=0
+v320 portfolio: selected_crease_mode
+v320 view_envelope: proxy=1.00000 sil=1.00000 normal_edge=1.00000 depth_edge=1.00000 normal_cos=1.00000 depth_l1=0.0000000 worst=0.00000 budget=0.01418 accepted=7 rejects{budget=0,conflict=601}
